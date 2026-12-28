@@ -2,19 +2,22 @@
 # IDE resume (Astro, @astrojs/node standalone: SSR + /api/chat) for Coolify.
 # Built on technit-build and pushed to technit-registry; the hosting server only pulls it.
 # GEMINI_* and CHAT_RATE_LIMIT_* are read at runtime, so no build args are needed.
-FROM node:22-bookworm-slim AS build
+# Pin the exact Node patch: the floating node:22 tag stays cached on the build server and
+# image scans flag the old Node binary and Debian packages. Bump this on each Node 22 release.
+ARG NODE_IMAGE=node:22.24.0-bookworm-slim
+FROM ${NODE_IMAGE} AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-FROM node:22-bookworm-slim AS deps
+FROM ${NODE_IMAGE} AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund
 
-FROM node:22-bookworm-slim
+FROM ${NODE_IMAGE}
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=4321
 # The server only runs `node`. npm, corepack and yarn ship their own dependency trees
